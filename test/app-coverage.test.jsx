@@ -429,7 +429,14 @@ describe('App coverage', () => {
       const before = region().textContent
       goals = [...goals, ...Array.from({ length: 6 }, (_, i) => ({ side: 'home', name: `Flood${i}`, minute: 30 + i }))]
       fireEvent.click(document.querySelector('.results-refresh'))
-      await vi.advanceTimersByTimeAsync(100)
+      // Deterministic settle point: the refreshed live score (8–0) rendering
+      // proves the flood batch has been fetched and merged. The goal-detect
+      // effect and the toasts it raises land in later updates, one clock step
+      // each, so take several small steps (one long step flushes only once):
+      // asserting too early passes even with App.jsx's `events.length > 5`
+      // guard deleted. Well inside the toasts' 8s lifetime.
+      await vi.waitFor(() => expect(document.body.textContent).toMatch(/8\s*–\s*0/))
+      for (let i = 0; i < 10; i++) await vi.advanceTimersByTimeAsync(50)
       expect(region().textContent).toBe(before)
       expect(region().textContent).not.toMatch(/Flood/)
     } finally {
